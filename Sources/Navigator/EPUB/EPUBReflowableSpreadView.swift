@@ -97,16 +97,9 @@ final class EPUBReflowableSpreadView: EPUBSpreadView {
     private func updateContentInset() {
         let contentInset = delegate?.spreadViewContentInset(self) ?? .zero
 
-        if viewModel.scroll {
-            topConstraint.constant = 0
-            bottomConstraint.constant = 0
-            scrollView.contentInset = contentInset
-
-        } else {
-            topConstraint.constant = contentInset.top
-            bottomConstraint.constant = -contentInset.bottom
-            scrollView.contentInset = .zero
-        }
+        topConstraint.constant = 0
+        bottomConstraint.constant = 0
+        scrollView.contentInset = contentInset
     }
 
     override func convertPointToNavigatorSpace(_ point: CGPoint) -> CGPoint {

@@ -587,7 +587,7 @@ extension EPUBSpreadView: UIGestureRecognizerDelegate {
 
         // Prevents the tap event from being triggered by the fallback tap
         // gesture recognizer when it is also recognized by the web view.
-        true
+        return true
     }
 }
 

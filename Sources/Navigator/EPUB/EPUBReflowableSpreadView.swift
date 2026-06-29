@@ -141,7 +141,7 @@ final class EPUBReflowableSpreadView: EPUBSpreadView {
 
     // MARK: - Margin page turns
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === marginPanGestureRecognizer else {
             return true
         }

@@ -581,6 +581,10 @@ extension EPUBSpreadView: WKUIDelegate {}
 
 extension EPUBSpreadView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard !(gestureRecognizer is UIPanGestureRecognizer) else {
+            return false
+        }
+
         // Prevents the tap event from being triggered by the fallback tap
         // gesture recognizer when it is also recognized by the web view.
         true

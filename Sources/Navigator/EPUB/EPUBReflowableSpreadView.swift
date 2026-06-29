@@ -14,6 +14,11 @@ import WebKit
 final class EPUBReflowableSpreadView: EPUBSpreadView {
     private var topConstraint: NSLayoutConstraint!
     private var bottomConstraint: NSLayoutConstraint!
+    private lazy var marginPanGestureRecognizer = UIPanGestureRecognizer(
+        target: self,
+        action: #selector(handleMarginPan(_:))
+    )
+    private var isHandlingMarginPan = false
 
     private static let reflowableScript = loadScript(named: "readium-reflowable")
 
@@ -64,6 +69,10 @@ final class EPUBReflowableSpreadView: EPUBSpreadView {
             webView.leadingAnchor.constraint(equalTo: leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
+
+        marginPanGestureRecognizer.delegate = self
+        marginPanGestureRecognizer.cancelsTouchesInView = true
+        addGestureRecognizer(marginPanGestureRecognizer)
     }
 
     override func safeAreaInsetsDidChange() {
@@ -97,9 +106,16 @@ final class EPUBReflowableSpreadView: EPUBSpreadView {
     private func updateContentInset() {
         let contentInset = delegate?.spreadViewContentInset(self) ?? .zero
 
-        topConstraint.constant = 0
-        bottomConstraint.constant = 0
-        scrollView.contentInset = contentInset
+        if viewModel.scroll {
+            topConstraint.constant = 0
+            bottomConstraint.constant = 0
+            scrollView.contentInset = contentInset
+
+        } else {
+            topConstraint.constant = contentInset.top
+            bottomConstraint.constant = -contentInset.bottom
+            scrollView.contentInset = .zero
+        }
     }
 
     override func convertPointToNavigatorSpace(_ point: CGPoint) -> CGPoint {
@@ -121,6 +137,78 @@ final class EPUBReflowableSpreadView: EPUBSpreadView {
         var rect = rect
         rect.origin = convertPointToNavigatorSpace(rect.origin)
         return rect
+    }
+
+    // MARK: - Margin page turns
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === marginPanGestureRecognizer else {
+            return true
+        }
+
+        guard !viewModel.scroll else {
+            return false
+        }
+
+        guard shouldHandleMarginPan(at: gestureRecognizer.location(in: self)) else {
+            return false
+        }
+
+        let velocity = marginPanGestureRecognizer.velocity(in: self)
+        return abs(velocity.x) > abs(velocity.y)
+    }
+
+    @objc private func handleMarginPan(_ gestureRecognizer: UIPanGestureRecognizer) {
+        switch gestureRecognizer.state {
+        case .began:
+            isHandlingMarginPan = shouldHandleMarginPan(at: gestureRecognizer.location(in: self))
+            guard isHandlingMarginPan else {
+                return
+            }
+
+            webView.clearSelection()
+
+        case .ended:
+            defer { isHandlingMarginPan = false }
+            guard isHandlingMarginPan else {
+                return
+            }
+
+            guard let direction = pageTurnDirection(for: gestureRecognizer) else {
+                return
+            }
+
+            Task {
+                _ = await go(to: direction, options: .animated)
+            }
+
+        case .cancelled, .failed:
+            isHandlingMarginPan = false
+
+        default:
+            break
+        }
+    }
+
+    private func shouldHandleMarginPan(at location: CGPoint) -> Bool {
+        !viewModel.scroll && bounds.contains(location) && !webView.frame.contains(location)
+    }
+
+    private func pageTurnDirection(for gestureRecognizer: UIPanGestureRecognizer) -> EPUBSpreadView.Direction? {
+        let translation = gestureRecognizer.translation(in: self)
+        let velocity = gestureRecognizer.velocity(in: self)
+        let minimumDistance = min(max(bounds.width * 0.08, 30), 80)
+        let minimumVelocity: CGFloat = 300
+
+        guard
+            abs(translation.x) > abs(translation.y),
+            abs(translation.x) >= minimumDistance || abs(velocity.x) >= minimumVelocity
+        else {
+            return nil
+        }
+
+        let xMovement = abs(velocity.x) >= minimumVelocity ? velocity.x : translation.x
+        return xMovement < 0 ? .right : .left
     }
 
     // MARK: - Location and progression
